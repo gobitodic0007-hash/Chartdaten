@@ -185,7 +185,7 @@ E.signals=c=>{const a=c.agg,o={};
   if(o.sm.d&&o.cr.d&&o.sm.d!==o.cr.d)p.push('Schere offen, Smart Money gegen die Masse');
   else if(o.sm.d)p.push('Smart Money klar '+(o.sm.d>0?'long':'short'));
   else p.push(a&&a.n>=3?'Smart Money ohne klare Richtung':'Zu wenige Smart Wallets für eine Aussage');
-  if(o.cot.x)p.push('Fonds '+(c.cot.idx>=85?'extrem long, Rückschlaggefahr':'extrem short, Gegenbewegung möglich'));
+  if(o.cot.x){const k=c.cot;p.push('Fonds '+(k.idx>=85?(k.net>0?'so long wie seit 3 Jahren nicht, Rückschlaggefahr':'kaum noch short, Rückenwind weitgehend verbraucht'):(k.net>0?'so wenig long wie seit 3 Jahren nicht, Verkaufsdruck weitgehend raus':'extrem short, Gegenbewegung möglich')))}
   else if(o.cot.d&&o.sm.d)p.push(o.cot.d===o.sm.d?'Fonds sehen es genauso':'Fonds sehen es anders');
   o.line=p.join('. ')+'.';return o};
 E.verdict=c=>{
@@ -206,7 +206,7 @@ E.verdict=c=>{
   if(c.oiChg!=null&&Math.abs(c.oiChg)>0.02)F.push(`Open Interest ${c.oiChg>0?'gestiegen':'gefallen'} um ${c.pc(Math.abs(c.oiChg))} seit ${c.oiSince}. ${c.oiChg>0?'Neues Geld kommt rein.':'Positionen werden abgebaut.'}`);
   if(c.flow&&c.flow.tot>0){const r=c.flow.net/c.flow.tot;s+=E.clamp(r*2,-1,1);F.push(`Trades der Smart Wallets zuletzt: netto ${r>0.1?'Aufbau long':r<-0.1?'Aufbau short':'kein klarer Aufbau'}.`)}
   if(c.liqTop)F.push(c.liqTop);
-  if(c.cot){const k=c.cot;F.push(`COT-Report (${k.date}): Großspekulanten in den US-Futures netto ${k.net>0?'long':'short'}, COT-Index ${k.idx} von 100${k.idx>=85?', also nahe am 3-Jahres-Hoch. Extrem volle Long-Seite, Rückschlaggefahr':k.idx<=15?', also nahe am 3-Jahres-Tief. Extrem volle Short-Seite, Gegenbewegung möglich':''}. Zur Vorwoche ${k.chg>0?'mehr long':'mehr short'}.`);if(k.idx>=85)s-=0.5;else if(k.idx<=15)s+=0.5;else s+=0.5*Math.sign(k.chg)}
+  if(c.cot){const k=c.cot;F.push(`COT-Report (${k.date}): Großspekulanten in den US-Futures netto ${k.net>0?'long':'short'}, COT-Index ${k.idx} von 100${k.idx>=85?', also am oberen Rand der letzten 3 Jahre. Viel Kaufkraft ist schon verbraucht, Rückschlaggefahr':k.idx<=15?', also am unteren Rand der letzten 3 Jahre. Viel Verkaufsdruck ist schon raus, eine Gegenbewegung nach oben wird wahrscheinlicher':''}. Zur Vorwoche ${k.chg>0?'mehr long':'mehr short'}.`);if(k.idx>=85)s-=0.5;else if(k.idx<=15)s+=0.5;else s+=0.5*Math.sign(k.chg)}
   const label=s>=2.5?'Bullisch':s>=1?'Leicht bullisch':s>-1?'Neutral':s>-2.5?'Leicht bärisch':'Bärisch';
   return{s,label,cls:s>=1?'pos':s<=-1?'neg':'mut',F};
 };
@@ -302,7 +302,7 @@ function renderCot(){
   <tr><td>Kleinanleger</td><td class="${cls(k.small)}">${nn(k.small)}</td><td class="${cls(k.smallChg)}">${nn(k.smallChg)}</td></tr></table>
   <div style="margin-top:10px" class="sub">COT-Index Großspekulanten (3 Jahre): <b>${k.idx}</b> von 100</div>
   <div class="bar" style="margin-top:4px"><i style="width:${k.idx}%;background:${k.idx>=85||k.idx<=15?'var(--warn)':'var(--accent)'}"></i></div>
-  <div class="legend">0 = so short wie nie in 3 Jahren, 100 = so long wie nie. Über 85 oder unter 15 gilt als Extrem und kippt oft. Absicherer stehen meist gegen den Trend und liegen an Wendepunkten oft richtig.</div>`;
+  <div class="legend">0 = so wenig long (bzw. so short) wie nie in 3 Jahren, 100 = so long wie nie. Über 85 oder unter 15 gilt als Extrem und kippt oft. Absicherer stehen meist gegen den Trend und liegen an Wendepunkten oft richtig.</div>`;
 }
 function ctxFor(coin,book){
   const m=S.mkts.find(x=>x.coin===coin);if(!m)return null;
