@@ -54,7 +54,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px}
 <body>
 <div class="wrap">
 <h1>Smart Money · Hyperliquid</h1>
-<div class="sub">Live aus der öffentlichen Hyperliquid-API. Keine Anlageberatung.</div>
+<div class="sub">Live aus der öffentlichen Hyperliquid-API, dazu der COT-Report der CFTC. Keine Anlageberatung.</div>
 <div class="top">
   <select id="coin" aria-label="Markt"></select>
   <button class="btn" id="reload">Aktualisieren</button>
@@ -65,7 +65,6 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px}
   <button data-p="ana" class="on">Analyse</button>
   <button data-p="sw">Smart Wallets</button>
   <button data-p="flow">Wer handelt</button>
-  <button data-p="mkt">Märkte</button>
   <button data-p="wal">Wallet prüfen</button>
   <button data-p="set">Einstellungen</button>
 </div>
@@ -93,8 +92,9 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px}
     <div class="card"><h2>Funding im Vergleich (annualisiert)</h2><div id="v-fund"></div></div>
     <div class="card"><h2>Funding-Verlauf Hyperliquid</h2><div class="fig s"><canvas id="fchart"></canvas></div><div class="legend" id="fleg"></div></div>
   </div>
+  <div class="card"><h2>COT-Report der CFTC (US-Futures, wöchentlich)</h2><div id="v-cot" class="mut">Lade …</div></div>
   <div class="card"><h2>Liquidationsnester der Smart Wallets</h2><div id="v-liq"></div></div>
-  <div class="card"><h2>Smart Money über alle Märkte</h2><div class="scroll"><table id="t-coins"></table></div><div class="legend">Tippen wählt den Markt.</div></div>
+  <div class="card"><h2>Smart Money über deine Märkte</h2><div class="scroll"><table id="t-coins"></table></div><div class="legend">Tippen wählt den Markt.</div></div>
 </section>
 
 <section class="pane" id="p-sw">
@@ -116,7 +116,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px}
     <h2>Trades der Smart Wallets</h2>
     <div class="top" style="margin:0 0 8px">
       <select id="fl-h"><option value="4">letzte 4 Std</option><option value="24" selected>letzte 24 Std</option><option value="72">letzte 3 Tage</option></select>
-      <label class="sub"><input type="checkbox" id="fl-all"> alle Märkte</label>
+      <label class="sub"><input type="checkbox" id="fl-all"> alle deine Märkte</label>
       <button class="btn" id="fl-go">Trades laden</button>
     </div>
     <div class="kpis" id="fl-kpis"></div>
@@ -125,14 +125,6 @@ details summary{cursor:pointer;color:var(--muted);font-size:13px}
   </div>
 </section>
 
-<section class="pane" id="p-mkt">
-  <div class="card">
-    <h2>Alle Perp-Märkte</h2>
-    <div class="top" style="margin:0 0 8px"><input id="mk-q" placeholder="Suchen" style="max-width:180px"><select id="mk-s"><option value="oi">nach Open Interest</option><option value="vol">nach Umsatz</option><option value="fund">nach Funding hoch</option><option value="fundl">nach Funding tief</option><option value="chg">nach 24h Veränderung</option></select></div>
-    <div class="scroll"><table id="t-mk"></table></div>
-    <div class="legend">Funding als Jahreswert. Positiv heißt Longs zahlen an Shorts, die Masse ist also eher long. Limit = Open Interest am Maximum, keine neuen Positionen möglich.</div>
-  </div>
-</section>
 
 <section class="pane" id="p-wal">
   <div class="card">
@@ -181,26 +173,27 @@ E.byCoin=ps=>{const m={};for(const p of ps)(m[p.coin]=m[p.coin]||[]).push(p);ret
 E.liqClusters=(ps,mark)=>{if(!mark)return[];const step=mark*0.01,m={};for(const p of ps){if(!p.liq||p.liq<=0)continue;const k=Math.round(p.liq/step);const o=m[k+p.side]=m[k+p.side]||{px:k*step,side:p.side,val:0,n:0};o.val+=p.val;o.n++}return Object.values(m).map(o=>Object.assign(o,{dist:(o.px-mark)/mark})).filter(o=>Math.abs(o.dist)<0.5).sort((a,b)=>b.val-a.val).slice(0,8)};
 E.book=(b,pct)=>{const lv=b&&b.levels;if(!lv||!lv[0].length||!lv[1].length)return null;const bb=E.num(lv[0][0].px),ba=E.num(lv[1][0].px),mid=(bb+ba)/2;let bid=0,ask=0;for(const l of lv[0]){const p=E.num(l.px);if(p>=mid*(1-pct))bid+=p*E.num(l.sz)}for(const l of lv[1]){const p=E.num(l.px);if(p<=mid*(1+pct))ask+=p*E.num(l.sz)}const t=bid+ask;return{mid,bid,ask,imb:t?(bid-ask)/t:0,spread:(ba-bb)/mid}};
 E.flow=fills=>{const f={oL:0,oS:0,cL:0,cS:0,n:0};for(const x of fills){const v=E.num(x.px)*E.num(x.sz),d=String(x.dir||'');f.n++;if(d==='Open Long')f.oL+=v;else if(d==='Open Short')f.oS+=v;else if(d==='Close Long')f.cL+=v;else if(d==='Close Short')f.cS+=v;else if(d==='Long > Short'){const sp=Math.abs(E.num(x.startPosition))*E.num(x.px);f.cL+=Math.min(v,sp);f.oS+=Math.max(0,v-sp)}else if(d==='Short > Long'){const sp=Math.abs(E.num(x.startPosition))*E.num(x.px);f.cS+=Math.min(v,sp);f.oL+=Math.max(0,v-sp)}}f.net=(f.oL-f.cL)-(f.oS-f.cS);f.tot=f.oL+f.oS+f.cL+f.cS;return f};
-E.apr=h=>h*24*365*100;
+E.apr=h=>h*24*365*100;E.BASE=0.0000125;
 E.predicted=raw=>{const m={};for(const [coin,venues] of raw||[]){const o={};for(const v of venues||[]){if(!v||!v[1])continue;const ih=E.num(v[1].fundingIntervalHours)||(v[0]==='HlPerp'?1:8);o[v[0]]=E.num(v[1].fundingRate)/ih}m[coin]=o}return m};
 E.verdict=c=>{
   const F=[];let s=0;const a=c.agg;
   if(a&&a.n){const b=a.bias;s+=b*3;
-    F.push(`Smart Money in ${c.coin}: ${a.nL} Long und ${a.nS} Short. Nach Wert ${Math.round(a.vL/a.v*100)} % long. ${Math.abs(b)<0.2?'Kein klares Übergewicht.':b>0?'Deutliches Übergewicht long.':'Deutliches Übergewicht short.'}`);
+    F.push(`Smart Money in ${c.lab}: ${a.nL} Long und ${a.nS} Short. Nach Wert ${Math.round(a.vL/a.v*100)} % long. ${Math.abs(b)<0.2?'Kein klares Übergewicht.':b>0?'Deutliches Übergewicht long.':'Deutliches Übergewicht short.'}`);
     if(Math.sign(a.cBias)===Math.sign(b)&&Math.abs(a.cBias)>0.2){s+=0.5*Math.sign(b);F.push('Auch nach Anzahl der Wallets zeigt es in dieselbe Richtung, das Bild hängt also nicht an einem einzelnen Wal.')}
     else if(Math.abs(b)>0.2&&Math.sign(a.cBias)!==Math.sign(b))F.push('Nach Anzahl der Wallets ist es umgekehrt. Das Übergewicht kommt von wenigen großen Positionen, also vorsichtig gewichten.');
     if(a.n<5)F.push('Nur wenige Smart Wallets sind hier positioniert. Die Aussage ist entsprechend schwach.');
     if(a.avgL&&c.mark)F.push(`Ø Einstieg Long ${c.fp(a.avgL)} (${c.pc((c.mark-a.avgL)/a.avgL)}), ${a.pL} von ${a.nL} im Plus.`);
     if(a.avgS&&c.mark)F.push(`Ø Einstieg Short ${c.fp(a.avgS)} (${c.pc((a.avgS-c.mark)/a.avgS)} für die Shorts), ${a.pS} von ${a.nS} im Plus.`);
-  }else F.push(`Keine der abgefragten Smart Wallets ist in ${c.coin} positioniert.`);
-  if(c.fundApr!=null){const f=c.fundApr;let t;
-    if(f>20){s-=1;t='Die Masse ist stark long und zahlt dafür viel. Das ist oft ein Gegenzeichen.'}else if(f>5){s-=0.5;t='Die Masse ist eher long.'}else if(f<-20){s+=1;t='Die Masse ist stark short und zahlt dafür. Das kann einen Short Squeeze begünstigen.'}else if(f<-5){s+=0.5;t='Die Masse ist eher short.'}else t='Funding neutral, kein Gedränge auf einer Seite.';
-    F.push(`Funding ${c.pc(f/100,1)} pro Jahr. ${t}`);
-    if(a&&a.n&&Math.abs(a.bias)>0.2&&Math.abs(f)>5&&Math.sign(f)!==Math.sign(a.bias))F.push('Schere offen: Smart Money steht gegen die Masse. Genau diese Lage zeigt dein Vorbild-Chart.');}
+  }else F.push(`Keine der abgefragten Smart Wallets ist in ${c.lab} positioniert.`);
+  if(c.fundApr!=null){const f=c.fundApr-E.apr(c.base||0);let t;
+    if(f>25){s-=1;t='Die Masse ist stark long und zahlt dafür viel. Das ist oft ein Gegenzeichen.'}else if(f>8){s-=0.5;t='Die Masse ist eher long.'}else if(f<-20){s+=1;t='Die Masse ist stark short und zahlt dafür. Das kann einen Short Squeeze begünstigen.'}else if(f<-8){s+=0.5;t='Die Masse ist eher short.'}else t='Funding neutral, kein Gedränge auf einer Seite.';
+    F.push(`Funding ${c.pc(c.fundApr/100,1)} pro Jahr${c.base?`, also ${c.pc(f/100,1)} gegenüber dem Normalwert von 11 %`:''}. ${t}`);
+    if(a&&a.n&&Math.abs(a.bias)>0.2&&Math.abs(f)>8&&Math.sign(f)!==Math.sign(a.bias))F.push('Schere offen: Smart Money steht gegen die Masse. Genau diese Lage zeigt dein Vorbild-Chart.');}
   if(c.book){const i=c.book.imb;if(Math.abs(i)>0.15){s+=i;F.push(`Orderbuch nahe am Kurs: ${i>0?'mehr Kaufinteresse':'mehr Verkaufsdruck'} (${Math.round(Math.abs(i)*100)} % Übergewicht). Kann sich schnell ändern.`)}else F.push('Orderbuch nahe am Kurs ausgeglichen.')}
   if(c.oiChg!=null&&Math.abs(c.oiChg)>0.02)F.push(`Open Interest ${c.oiChg>0?'gestiegen':'gefallen'} um ${c.pc(Math.abs(c.oiChg))} seit ${c.oiSince}. ${c.oiChg>0?'Neues Geld kommt rein.':'Positionen werden abgebaut.'}`);
   if(c.flow&&c.flow.tot>0){const r=c.flow.net/c.flow.tot;s+=E.clamp(r*2,-1,1);F.push(`Trades der Smart Wallets zuletzt: netto ${r>0.1?'Aufbau long':r<-0.1?'Aufbau short':'kein klarer Aufbau'}.`)}
   if(c.liqTop)F.push(c.liqTop);
+  if(c.cot){const k=c.cot;F.push(`COT-Report (${k.date}): Großspekulanten in den US-Futures netto ${k.net>0?'long':'short'}, COT-Index ${k.idx} von 100${k.idx>=85?', also nahe am 3-Jahres-Hoch. Extrem volle Long-Seite, Rückschlaggefahr':k.idx<=15?', also nahe am 3-Jahres-Tief. Extrem volle Short-Seite, Gegenbewegung möglich':''}. Zur Vorwoche ${k.chg>0?'mehr long':'mehr short'}.`);if(k.idx>=85)s-=0.5;else if(k.idx<=15)s+=0.5;else s+=0.5*Math.sign(k.chg)}
   const label=s>=2.5?'Bullisch':s>=1?'Leicht bullisch':s>-1?'Neutral':s>-2.5?'Leicht bärisch':'Bärisch';
   return{s,label,cls:s>=1?'pos':s<=-1?'neg':'mut',F};
 };
@@ -215,7 +208,7 @@ const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 const nf=(v,d)=>v.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const usd=v=>{const a=Math.abs(v),s=v<0?'-':'';return a>=1e9?s+'$'+nf(a/1e9,2)+' Mrd':a>=1e6?s+'$'+nf(a/1e6,2)+' Mio':a>=1e3?s+'$'+nf(a/1e3,0)+' Tsd.':s+'$'+nf(a,0)};
 const sUsd=v=>(v>0?'+':'')+usd(v);
-const fp=v=>v==null?'–':nf(v,v>=1000?0:v>=10?2:v>=1?3:v>=0.01?4:6);
+const fp=v=>v==null?'–':nf(v,v>=1000?0:v>=10?2:v>=0.01?4:6);
 const pc=(v,d=1)=>(v>0?'+':'')+nf(v*100,d)+' %';
 const cls=v=>v>0?'pos':v<0?'neg':'';
 const short=a=>a.slice(0,6)+'…'+a.slice(-4);
@@ -224,15 +217,20 @@ const st=(t,err)=>{$('status').innerHTML=err?'<span class="err">'+esc(t)+'</span
 async function info(body){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(r.status===429){await new Promise(z=>setTimeout(z,1500));return info(body)}if(!r.ok)throw new Error('API '+r.status);return r.json()}
 async function pool(items,n,fn){const out=new Array(items.length);let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const k=i++;try{out[k]=await fn(items[k],k)}catch(e){out[k]=null}}}));return out}
 
-const S={coin:LS.get('sm_coin','BTC'),mkts:[],pred:{},cap:[],wallets:[],pos:[],cands:[],fills:null,book:null,candles:[],fh:[]};
+const DEF=[{l:'Bitcoin',c:['BTC'],cot:'133741'},{l:'Ethereum',c:['ETH'],cot:'146021'},{l:'S&P 500',c:['xyz:SP500','xyz:SPX','xyz:US500'],cot:'13874A'},{l:'Nasdaq 100',c:['xyz:XYZ100','xyz:NDX','xyz:NAS100'],cot:'209742'},{l:'Gold',c:['xyz:GOLD','xyz:XAU'],cot:'088691'},{l:'EUR/USD',c:['xyz:EUR','xyz:EURUSD'],cot:'099741'}];
+let WATCH=['BTC','ETH'];const LAB={},COT={};const lab=c=>LAB[c]||c;
+const S={coin:LS.get('sm_coin','BTC'),cot:null,mkts:[],pred:{},cap:[],wallets:[],pos:[],cands:[],fills:null,book:null,candles:[],fh:[]};
 const cfg=()=>LS.get('sm_cfg',{n:40,minAv:250000,minScore:40,own:''});
 
 async function loadMarkets(){
   const [mc,pf,cap]=await Promise.all([info({type:'metaAndAssetCtxs'}),info({type:'predictedFundings'}).catch(()=>[]),info({type:'perpsAtOpenInterestCap'}).catch(()=>[])]);
-  const [meta,ctx]=mc;S.pred=E.predicted(pf);S.cap=cap||[];
-  S.mkts=meta.universe.map((u,i)=>({u,c:ctx[i]})).filter(x=>x.c&&!x.u.isDelisted).map(({u,c})=>{const mark=E.num(c.markPx),prev=E.num(c.prevDayPx);return{coin:u.name,maxLev:u.maxLeverage,mark,oracle:E.num(c.oraclePx),chg:prev?(mark-prev)/prev:0,oi:E.num(c.openInterest)*mark,vol:E.num(c.dayNtlVlm),fund:E.num(c.funding),prem:E.num(c.premium)}});
-  const sel=$('coin'),cur=S.coin;sel.innerHTML=[...S.mkts].sort((a,b)=>b.oi-a.oi).map(m=>`<option${m.coin===cur?' selected':''}>${esc(m.coin)}</option>`).join('');
-  if(!S.mkts.find(m=>m.coin===cur)){S.coin='BTC';sel.value='BTC'}
+  S.pred=E.predicted(pf);S.cap=cap||[];
+  const xz=await info({type:'metaAndAssetCtxs',dex:'xyz'}).catch(()=>null);
+  const mk=(mc,dex)=>mc[0].universe.map((u,i)=>({u,c:mc[1][i]})).filter(x=>x.c&&!x.u.isDelisted).map(({u,c})=>{const mark=E.num(c.markPx),prev=E.num(c.prevDayPx);return{coin:dex&&!u.name.startsWith(dex+':')?dex+':'+u.name:u.name,dex,base:dex?0:E.BASE,maxLev:u.maxLeverage,mark,oracle:E.num(c.oraclePx),chg:prev?(mark-prev)/prev:0,oi:E.num(c.openInterest)*mark,vol:E.num(c.dayNtlVlm),fund:E.num(c.funding),prem:E.num(c.premium)}});
+  S.mkts=mk(mc,'').concat(xz?mk(xz,'xyz'):[]);
+  WATCH=[];for(const d of DEF){const hit=d.c.find(n=>S.mkts.some(m=>m.coin===n));if(hit){WATCH.push(hit);LAB[hit]=d.l;COT[hit]=d.cot}}
+  const sel=$('coin');if(!WATCH.includes(S.coin))S.coin='BTC';const cur=S.coin;
+  sel.innerHTML=WATCH.map(c=>`<option value="${esc(c)}"${c===cur?' selected':''}>${esc(lab(c))}</option>`).join('');
   const snaps=LS.get('sm_oi',{}),now=Date.now();
   for(const m of S.mkts){const o=snaps[m.coin];if(!o||now-o.t>3600e3*6)snaps[m.coin]={oi:m.oi,t:now,prev:o||null}}
   LS.set('sm_oi',snaps);S.oiSnaps=snaps;
@@ -254,7 +252,7 @@ async function loadWallets(){
   const list=S.cands.slice(0,c.n).map(m=>({addr:m.addr,meta:m}));
   for(const a of own)if(!list.find(x=>x.addr===a))list.push({addr:a,meta:{addr:a,own:true,score:null}});
   let done=0;
-  const res=await pool(list,6,async w=>{const s=await info({type:'clearinghouseState',user:w.addr});done++;if(done%5===0)st('Positionen '+done+' von '+list.length+' …');return{...w,state:s,ts:Date.now()}});
+  const res=await pool(list,6,async w=>{const s=await info({type:'clearinghouseState',user:w.addr});const x=await info({type:'clearinghouseState',user:w.addr,dex:'xyz'}).catch(()=>null);if(x&&x.assetPositions)s.assetPositions=(s.assetPositions||[]).concat(x.assetPositions.map(p=>{const q=Object.assign({},p.position);if(q.coin&&!q.coin.startsWith('xyz:'))q.coin='xyz:'+q.coin;return Object.assign({},p,{position:q})}));done++;if(done%5===0)st('Positionen '+done+' von '+list.length+' …');return{...w,state:s,ts:Date.now()}});
   S.wallets=res.filter(Boolean);S.pos=E.flatPositions(S.wallets);
 }
 
@@ -267,26 +265,52 @@ async function loadCoin(){
   S.book=E.book(book,0.01);S.candles=(candles||[]).map(k=>({t:k.t,o:E.num(k.o),h:E.num(k.h),l:E.num(k.l),c:E.num(k.c)}));S.fh=(fh||[]).map(x=>({t:x.time,r:E.num(x.fundingRate)}));
 }
 
+async function loadCot(){
+  const c=LS.get('sm_cot',null);if(c&&Date.now()-c.t<12*3600e3&&c.v===2){S.cot=c.d;return}
+  const codes=Object.values(COT).filter(Boolean);if(!codes.length)return;
+  const u='https://publicreporting.cftc.gov/resource/6dca-aqww.json?$where='+encodeURIComponent("cftc_contract_market_code in("+codes.map(x=>"'"+x+"'").join(',')+") AND report_date_as_yyyy_mm_dd > '"+new Date(Date.now()-3*365*864e5).toISOString().slice(0,10)+"'")+'&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=2000';
+  try{const r=await fetch(u);if(!r.ok)throw new Error('CFTC '+r.status);const rows=await r.json();const d={};
+    for(const [coin,code] of Object.entries(COT)){const l=rows.filter(x=>x.cftc_contract_market_code===code);if(l.length<2)continue;
+      const g=(x,a)=>E.num(x[a+'_positions_long_all'])-E.num(x[a+'_positions_short_all']);
+      const nets=l.map(x=>g(x,'noncomm')),mx=Math.max(...nets),mn=Math.min(...nets);
+      d[coin]={name:l[0].market_and_exchange_names,date:new Date(l[0].report_date_as_yyyy_mm_dd).toLocaleDateString('de-DE'),oi:E.num(l[0].open_interest_all),net:nets[0],chg:nets[0]-nets[1],idx:mx>mn?Math.round((nets[0]-mn)/(mx-mn)*100):50,
+        comm:g(l[0],'comm'),commChg:g(l[0],'comm')-g(l[1],'comm'),small:g(l[0],'nonrept'),smallChg:g(l[0],'nonrept')-g(l[1],'nonrept'),hist:nets.slice(0,156).reverse()}}
+    S.cot=d;LS.set('sm_cot',{t:Date.now(),v:2,d});
+  }catch(e){S.cot=c?c.d:null;S.cotErr=e.message}
+}
+function renderCot(){
+  const k=S.cot&&S.cot[S.coin],el=$('v-cot');
+  if(!k){el.innerHTML='<span class="mut">'+(S.cotErr?'CFTC nicht erreichbar ('+esc(S.cotErr)+').':'Für diesen Markt keine COT-Daten.')+'</span>';return}
+  const nn=v=>(v>0?'+':'')+nf(v,0);
+  el.innerHTML=`<div class="sub" style="margin-bottom:8px">${esc(k.name)} · Stand ${esc(k.date)} · in Kontrakten</div>
+  <table><tr><th class="l">Gruppe</th><th>Netto</th><th>zur Vorwoche</th></tr>
+  <tr><td>Großspekulanten (Fonds)</td><td class="${cls(k.net)}">${nn(k.net)}</td><td class="${cls(k.chg)}">${nn(k.chg)}</td></tr>
+  <tr><td>Absicherer (Commercials)</td><td class="${cls(k.comm)}">${nn(k.comm)}</td><td class="${cls(k.commChg)}">${nn(k.commChg)}</td></tr>
+  <tr><td>Kleinanleger</td><td class="${cls(k.small)}">${nn(k.small)}</td><td class="${cls(k.smallChg)}">${nn(k.smallChg)}</td></tr></table>
+  <div style="margin-top:10px" class="sub">COT-Index Großspekulanten (3 Jahre): <b>${k.idx}</b> von 100</div>
+  <div class="bar" style="margin-top:4px"><i style="width:${k.idx}%;background:${k.idx>=85||k.idx<=15?'var(--warn)':'var(--accent)'}"></i></div>
+  <div class="legend">0 = so short wie nie in 3 Jahren, 100 = so long wie nie. Über 85 oder unter 15 gilt als Extrem und kippt oft. Absicherer stehen meist gegen den Trend und liegen an Wendepunkten oft richtig.</div>`;
+}
 function renderAna(){
   const m=S.mkts.find(x=>x.coin===S.coin);if(!m)return;
   const ps=S.pos.filter(p=>p.coin===S.coin),a=E.agg(ps),liq=E.liqClusters(ps,m.mark);
   const sn=S.oiSnaps&&S.oiSnaps[S.coin],prev=sn&&sn.prev;
   const fl=S.fills?E.flow(S.fills.filter(f=>f.coin===S.coin)):null;
   const big=liq[0];
-  const v=E.verdict({coin:S.coin,agg:a,mark:m.mark,fundApr:E.apr(m.fund),book:S.book,oiChg:prev?(m.oi-prev.oi)/prev.oi:null,oiSince:prev?new Date(prev.t).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'',flow:fl,fp,pc,
-    liqTop:big?`Größtes Liquidationsnest: ${big.side==='S'?'Shorts':'Longs'} bei ${fp(big.px)} (${pc(big.dist)}), zusammen ${usd(big.val)}. Läuft der Kurs dorthin, kann das die Bewegung beschleunigen.`:null});
-  $('v-coin').textContent=S.coin;$('v-label').className='verdict '+v.cls;$('v-label').textContent=v.label;
-  $('v-kpis').innerHTML=[['Preis',fp(m.mark),''],['24 Std',pc(m.chg,2),cls(m.chg)],['Open Interest',usd(m.oi),''],['Funding p. a.',pc(E.apr(m.fund)/100,1),cls(-m.fund)],['Smart Money long',a.v?Math.round(a.vL/a.v*100)+' %':'–',cls(a.bias)],['Ø Hebel SM',a.v?nf(a.avgLev,1)+'×':'–','']].map(k=>`<div class="kpi"><span>${k[0]}</span><b class="${k[2]}">${esc(k[1])}</b></div>`).join('');
+  const v=E.verdict({coin:S.coin,lab:lab(S.coin),base:m.base,cot:S.cot&&S.cot[S.coin],agg:a,mark:m.mark,fundApr:E.apr(m.fund),book:S.book,oiChg:prev?(m.oi-prev.oi)/prev.oi:null,oiSince:prev?new Date(prev.t).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'',flow:fl,fp,pc,
+    liqTop:big?`Größtes Liquidationsnest: ${big.side==='S'?'Shorts':'Longs'} bei ${fp(big.px)} (${pc(big.dist)}), zusammen ${usd(big.val).replace(/\.$/,'')}. Läuft der Kurs dorthin, kann das die Bewegung beschleunigen.`:null});
+  $('v-coin').textContent=lab(S.coin);$('v-label').className='verdict '+v.cls;$('v-label').textContent=v.label;
+  $('v-kpis').innerHTML=[['Preis',fp(m.mark),''],['24 Std',pc(m.chg,2),cls(m.chg)],['Open Interest',usd(m.oi),''],['Funding p. a.',pc(E.apr(m.fund)/100,1),cls(m.base-m.fund)],['Smart Money long',a.v?Math.round(a.vL/a.v*100)+' %':'–',cls(a.bias)],['Ø Hebel SM',a.v?nf(a.avgLev,1)+'×':'–','']].map(k=>`<div class="kpi"><span>${k[0]}</span><b class="${k[2]}">${esc(k[1])}</b></div>`).join('');
   $('v-find').innerHTML=v.F.map(t=>'<li>'+esc(t)+'</li>').join('');
   $('v-split').innerHTML=a.v?`<div class="bar"><i style="width:${a.vL/a.v*100}%;background:var(--pos)"></i><i style="width:${a.vS/a.v*100}%;background:var(--neg)"></i></div>
    <table style="margin-top:8px"><tr><th class="l"></th><th>Long</th><th>Short</th></tr><tr><td>Wallets</td><td>${a.nL}</td><td>${a.nS}</td></tr><tr><td>Wert</td><td>${usd(a.vL)}</td><td>${usd(a.vS)}</td></tr><tr><td>Ø Einstieg</td><td>${fp(a.avgL)}</td><td>${fp(a.avgS)}</td></tr><tr><td>uPnL</td><td class="${cls(a.uL)}">${sUsd(a.uL)}</td><td class="${cls(a.uS)}">${sUsd(a.uS)}</td></tr><tr><td>im Plus</td><td>${a.pL}/${a.nL}</td><td>${a.pS}/${a.nS}</td></tr></table>`:'<span class="mut">Keine Positionen.</span>';
   const b=S.book;$('v-book').innerHTML=b?`<div class="bar"><i style="width:${b.bid/(b.bid+b.ask)*100}%;background:var(--pos)"></i><i style="width:${b.ask/(b.bid+b.ask)*100}%;background:var(--neg)"></i></div><table style="margin-top:8px"><tr><td>Kaufseite</td><td>${usd(b.bid)}</td></tr><tr><td>Verkaufsseite</td><td>${usd(b.ask)}</td></tr><tr><td>Übergewicht</td><td class="${cls(b.imb)}">${pc(b.imb,0)}</td></tr><tr><td>Spread</td><td>${nf(b.spread*1e4,2)} bp</td></tr></table>`:'<span class="mut">Nicht geladen.</span>';
   const pr=S.pred[S.coin]||{},vn=[['Hyperliquid',m.fund],['HL nächste',pr.HlPerp],['Binance',pr.BinPerp],['Bybit',pr.BybitPerp]].filter(x=>x[1]!=null);
-  $('v-fund').innerHTML='<table>'+vn.map(x=>`<tr><td>${x[0]}</td><td class="${cls(-x[1])}">${pc(E.apr(x[1])/100,1)}</td></tr>`).join('')+'</table><div class="legend">Grün = Shorts zahlen (Masse short), rot = Longs zahlen (Masse long).</div>';
+  $('v-fund').innerHTML='<table>'+vn.map(x=>`<tr><td>${x[0]}</td><td class="${cls(m.base-x[1])}">${pc(E.apr(x[1])/100,1)}</td></tr>`).join('')+'</table><div class="legend">'+(m.base?'Normalwert ist 11 % (eingebauter Zinsanteil). Rot = darüber, Masse eher long. Grün = darunter, Masse eher short.':'Normalwert ist 0 %. Rot = Longs zahlen, Masse eher long. Grün = Shorts zahlen. Binance und Bybit gibt es hier nicht.')+'</div>';
   $('v-liq').innerHTML=liq.length?'<div class="scroll"><table><tr><th class="l">Seite</th><th>Preis</th><th>Abstand</th><th>Wert</th><th>Wallets</th></tr>'+liq.map(l=>`<tr><td class="${l.side==='L'?'pos':'neg'}">${l.side==='L'?'Longs':'Shorts'}</td><td>${fp(l.px)}</td><td>${pc(l.dist)}</td><td>${usd(l.val)}</td><td>${l.n}</td></tr>`).join('')+'</table></div>':'<span class="mut">Keine Liquidationspreise in Reichweite (Cross-Margin mit viel Puffer oder keine Positionen).</span>';
-  const bc=E.byCoin(S.pos).slice(0,25);
-  $('t-coins').innerHTML='<tr><th class="l">Markt</th><th>Long</th><th>Short</th><th>Wert L</th><th>Wert S</th><th>Long-Anteil</th><th>uPnL</th></tr>'+bc.map(r=>`<tr class="click" data-c="${esc(r.coin)}"><td>${esc(r.coin)}</td><td>${r.nL}</td><td>${r.nS}</td><td>${usd(r.vL)}</td><td>${usd(r.vS)}</td><td class="${cls(r.bias)}">${Math.round(r.vL/r.v*100)} %</td><td class="${cls(r.uL+r.uS)}">${sUsd(r.uL+r.uS)}</td></tr>`).join('');
-  drawChart(a,liq,m.mark);drawFund();
+  const bc=E.byCoin(S.pos).filter(r=>WATCH.includes(r.coin));
+  $('t-coins').innerHTML='<tr><th class="l">Markt</th><th>Long</th><th>Short</th><th>Wert L</th><th>Wert S</th><th>Long-Anteil</th><th>uPnL</th></tr>'+bc.map(r=>`<tr class="click" data-c="${esc(r.coin)}"><td>${esc(lab(r.coin))}</td><td>${r.nL}</td><td>${r.nS}</td><td>${usd(r.vL)}</td><td>${usd(r.vS)}</td><td class="${cls(r.bias)}">${Math.round(r.vL/r.v*100)} %</td><td class="${cls(r.uL+r.uS)}">${sUsd(r.uL+r.uS)}</td></tr>`).join('');
+  drawChart(a,liq,m.mark);drawFund();renderCot();
 }
 
 function canvasCtx(cv){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;const x=cv.getContext('2d');x.scale(d,d);return[x,r.width,r.height]}
@@ -295,12 +319,11 @@ function drawChart(a,liq,mark){
   const cv=$('chart'),[x,W,H]=canvasCtx(cv),k=S.candles;x.clearRect(0,0,W,H);
   if(!k.length){x.fillStyle=css('--muted');x.fillText('Keine Kerzen',10,20);return}
   const R=58,LW=46,cw=W-R-LW;let lo=Math.min(...k.map(c=>c.l)),hi=Math.max(...k.map(c=>c.h));
-  for(const v of [a.avgL,a.avgS])if(v&&v>lo*0.85&&v<hi*1.15){lo=Math.min(lo,v);hi=Math.max(hi,v)}
-  const pad=(hi-lo)*0.05;lo-=pad;hi+=pad;const y=v=>H-18-(v-lo)/(hi-lo)*(H-26);
+    const pad=(hi-lo)*0.05;lo-=pad;hi+=pad;const y=v=>H-18-(v-lo)/(hi-lo)*(H-26);
   x.font='11px -apple-system,sans-serif';x.fillStyle=css('--muted');x.strokeStyle=css('--line');x.lineWidth=1;
   for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,yy=y(v);x.beginPath();x.moveTo(0,yy);x.lineTo(cw,yy);x.stroke();if(W>360)x.fillText(fp(v),cw+4,yy+4)}
   const bw=cw/k.length;k.forEach((c,i)=>{const cx=i*bw+bw/2,up=c.c>=c.o;x.strokeStyle=x.fillStyle=up?css('--pos'):css('--neg');x.beginPath();x.moveTo(cx,y(c.h));x.lineTo(cx,y(c.l));x.stroke();const t=Math.min(y(c.o),y(c.c));x.fillRect(cx-Math.max(1,bw*0.35),t,Math.max(1,bw*0.7),Math.max(1,Math.abs(y(c.o)-y(c.c))))});
-  x.setLineDash([5,4]);for(const [v,col] of [[a.avgL,'--pos'],[a.avgS,'--neg']]){if(!v||v<lo||v>hi)continue;x.strokeStyle=css(col);x.beginPath();x.moveTo(0,y(v));x.lineTo(cw,y(v));x.stroke()}x.setLineDash([]);
+  x.setLineDash([5,4]);for(const [v,col,nm] of [[a.avgL,'--pos','Ø Long'],[a.avgS,'--neg','Ø Short']]){if(!v)continue;x.strokeStyle=x.fillStyle=css(col);if(v<lo||v>hi){const top=v>hi;x.fillText(nm+' '+fp(v)+(top?' ↑ oberhalb':' ↓ unterhalb'),4,top?12:H-22);continue}x.beginPath();x.moveTo(0,y(v));x.lineTo(cw,y(v));x.stroke();x.fillText(nm,4,y(v)-3)}x.setLineDash([]);
   const mx=Math.max(1,...liq.map(l=>l.val));for(const l of liq){if(l.px<lo||l.px>hi)continue;x.fillStyle=css(l.side==='L'?'--pos':'--neg');x.globalAlpha=.75;x.fillRect(W-LW,y(l.px)-3,(LW-4)*l.val/mx,6);x.globalAlpha=1}
   x.fillStyle=css('--ink');x.fillText(fp(mark),cw+4,Math.max(12,Math.min(H-20,y(mark)))-6);
   const d0=new Date(k[0].t),d1=new Date(k[k.length-1].t),f=d=>d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'});x.fillStyle=css('--muted');x.fillText(f(d0),2,H-3);x.fillText(f(d1),cw-36,H-3);
@@ -308,8 +331,8 @@ function drawChart(a,liq,mark){
 function drawFund(){
   const cv=$('fchart'),[x,W,H]=canvasCtx(cv),f=S.fh;x.clearRect(0,0,W,H);if(!f.length)return;
   const mx=Math.max(...f.map(z=>Math.abs(z.r)))||1,bw=W/f.length,mid=H/2;
-  f.forEach((z,i)=>{x.fillStyle=css(z.r>=0?'--neg':'--pos');const h=z.r/mx*(mid-4);x.fillRect(i*bw,h>=0?mid-h:mid,Math.max(1,bw-0.5),Math.abs(h))});
-  const avg=f.reduce((s,z)=>s+z.r,0)/f.length;$('fleg').textContent='7 Tage stündlich. Ø '+pc(E.apr(avg)/100,1)+' p. a., Spitze '+pc(E.apr(mx)/100,0)+'. Rot = Longs zahlen.';
+  f.forEach((z,i)=>{const bs=(S.mkts.find(q=>q.coin===S.coin)||{}).base||0;x.fillStyle=css(z.r>=bs?'--neg':'--pos');const h=z.r/mx*(mid-4);x.fillRect(i*bw,h>=0?mid-h:mid,Math.max(1,bw-0.5),Math.abs(h))});
+  const avg=f.reduce((s,z)=>s+z.r,0)/f.length;$('fleg').textContent='7 Tage stündlich. Ø '+pc(E.apr(avg)/100,1)+' p. a., Spitze '+pc(E.apr(mx)/100,0)+'. Rot = Masse long zahlt mehr als normal.';
 }
 
 function renderSW(){
@@ -325,28 +348,28 @@ async function loadFlow(){
   S.fills=res.filter(Boolean).flat().sort((a,b)=>b.time-a.time);$('fl-go').disabled=false;st('Trades geladen.');renderFlow();renderAna();
 }
 function renderFlow(){
-  if(!S.fills)return;const all=$('fl-all').checked,f=all?S.fills:S.fills.filter(z=>z.coin===S.coin),fl=E.flow(f);
+  if(!S.fills)return;const all=$('fl-all').checked,f=all?S.fills.filter(z=>WATCH.includes(z.coin)):S.fills.filter(z=>z.coin===S.coin),fl=E.flow(f);
   $('fl-kpis').innerHTML=[['Long eröffnet',usd(fl.oL),'pos'],['Short eröffnet',usd(fl.oS),'neg'],['Long geschlossen',usd(fl.cL),''],['Short geschlossen',usd(fl.cS),''],['Netto',sUsd(fl.net),cls(fl.net)]].map(k=>`<div class="kpi"><span>${k[0]}</span><b class="${k[2]}">${esc(k[1])}</b></div>`).join('');
-  $('t-fl').innerHTML='<tr><th class="l">Zeit</th><th class="l">Wallet</th><th class="l">Markt</th><th class="l">Aktion</th><th>Preis</th><th>Wert</th><th>Real. PnL</th></tr>'+f.slice(0,300).map(z=>{const d=String(z.dir||'');const c=/Open Long|Short > Long|Close Short/.test(d)?'pos':/Open Short|Long > Short|Close Long/.test(d)?'neg':'';const pnl=E.num(z.closedPnl);return`<tr class="click" data-w="${z.addr}"><td>${new Date(z.time).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td class="l">${esc(short(z.addr))}</td><td class="l">${esc(z.coin)}</td><td class="l ${c}">${esc(d.replace('Open','Eröffnet').replace('Close','Schließt'))}</td><td>${fp(E.num(z.px))}</td><td>${usd(E.num(z.px)*E.num(z.sz))}</td><td class="${cls(pnl)}">${pnl?sUsd(pnl):''}</td></tr>`}).join('');
+  $('t-fl').innerHTML='<tr><th class="l">Zeit</th><th class="l">Wallet</th><th class="l">Markt</th><th class="l">Aktion</th><th>Preis</th><th>Wert</th><th>Real. PnL</th></tr>'+f.slice(0,300).map(z=>{const d=String(z.dir||'');const c=/Open Long|Short > Long|Close Short/.test(d)?'pos':/Open Short|Long > Short|Close Long/.test(d)?'neg':'';const pnl=E.num(z.closedPnl);return`<tr class="click" data-w="${z.addr}"><td>${new Date(z.time).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td class="l">${esc(short(z.addr))}</td><td class="l">${esc(lab(z.coin))}</td><td class="l ${c}">${esc(d.replace('Open','Eröffnet').replace('Close','Schließt'))}</td><td>${fp(E.num(z.px))}</td><td>${usd(E.num(z.px)*E.num(z.sz))}</td><td class="${cls(pnl)}">${pnl?sUsd(pnl):''}</td></tr>`}).join('');
 }
 
-function renderMkt(){
+function renderMkt(){if(!$('t-mk'))return;
   const q=$('mk-q').value.trim().toUpperCase(),s=$('mk-s').value;let l=S.mkts.filter(m=>!q||m.coin.toUpperCase().includes(q));
   const key={oi:m=>-m.oi,vol:m=>-m.vol,fund:m=>-m.fund,fundl:m=>m.fund,chg:m=>-m.chg}[s];l=[...l].sort((a,b)=>key(a)-key(b));
-  $('t-mk').innerHTML='<tr><th class="l">Markt</th><th>Preis</th><th>24 Std</th><th>Open Interest</th><th>Umsatz 24 Std</th><th>Funding HL</th><th>Binance</th><th>Bybit</th><th>Prämie</th><th>Max. Hebel</th></tr>'+l.slice(0,150).map(m=>{const p=S.pred[m.coin]||{},f=v=>v==null?'–':pc(E.apr(v)/100,1);return`<tr class="click" data-c="${esc(m.coin)}"><td>${esc(m.coin)}${S.cap.includes(m.coin)?' <span class="pill warn">Limit</span>':''}</td><td>${fp(m.mark)}</td><td class="${cls(m.chg)}">${pc(m.chg)}</td><td>${usd(m.oi)}</td><td>${usd(m.vol)}</td><td class="${cls(-m.fund)}">${f(m.fund)}</td><td>${f(p.BinPerp)}</td><td>${f(p.BybitPerp)}</td><td>${pc(m.prem,3)}</td><td>${m.maxLev}×</td></tr>`}).join('');
+  $('t-mk').innerHTML='<tr><th class="l">Markt</th><th>Preis</th><th>24 Std</th><th>Open Interest</th><th>Umsatz 24 Std</th><th>Funding HL</th><th>Binance</th><th>Bybit</th><th>Prämie</th><th>Max. Hebel</th></tr>'+l.slice(0,150).map(m=>{const p=S.pred[m.coin]||{},f=v=>v==null?'–':pc(E.apr(v)/100,1);return`<tr class="click" data-c="${esc(m.coin)}"><td>${esc(m.coin)}${S.cap.includes(m.coin)?' <span class="pill warn">Limit</span>':''}</td><td>${fp(m.mark)}</td><td class="${cls(m.chg)}">${pc(m.chg)}</td><td>${usd(m.oi)}</td><td>${usd(m.vol)}</td><td class="${cls(E.BASE-m.fund)}">${f(m.fund)}</td><td>${f(p.BinPerp)}</td><td>${f(p.BybitPerp)}</td><td>${pc(m.prem,3)}</td><td>${m.maxLev}×</td></tr>`}).join('');
 }
 
 async function checkWallet(addr){
   addr=(addr||'').trim().toLowerCase();if(!/^0x[0-9a-f]{40}$/.test(addr)){$('wa-out').textContent='Bitte eine gültige 0x-Adresse eingeben.';return}
   $('wa').value=addr;show('wal');$('wa-out').textContent='Lade …';
-  try{const [s,oo,fi,pf]=await Promise.all([info({type:'clearinghouseState',user:addr}),info({type:'frontendOpenOrders',user:addr}).catch(()=>[]),info({type:'userFillsByTime',user:addr,startTime:Date.now()-7*864e5,aggregateByTime:true}).catch(()=>[]),info({type:'portfolio',user:addr}).catch(()=>[])]);
+  try{const [s,oo,fi,pf,sx]=await Promise.all([info({type:'clearinghouseState',user:addr}),info({type:'frontendOpenOrders',user:addr}).catch(()=>[]),info({type:'userFillsByTime',user:addr,startTime:Date.now()-7*864e5,aggregateByTime:true}).catch(()=>[]),info({type:'portfolio',user:addr}).catch(()=>[]),info({type:'clearinghouseState',user:addr,dex:'xyz'}).catch(()=>null)]);if(sx&&sx.assetPositions)s.assetPositions=(s.assetPositions||[]).concat(sx.assetPositions);
     const ms=s.marginSummary||{},ps=E.flatPositions([{addr,meta:{},state:s,ts:Date.now()}]),cand=S.cands.find(c=>c.addr===addr);
     const per=(pf||[]).filter(p=>!String(p[0]).startsWith('perp')).map(([k,v])=>{const h=v.pnlHistory||[];return[k,h.length?E.num(h[h.length-1][1]):0,E.num(v.vlm)]});
     const nm={day:'Tag',week:'Woche',month:'Monat',allTime:'Gesamt'};
     $('wa-out').innerHTML=`<div class="kpis"><div class="kpi"><span>Konto</span><b>${usd(E.num(ms.accountValue))}</b></div><div class="kpi"><span>Positionswert</span><b>${usd(E.num(ms.totalNtlPos))}</b></div><div class="kpi"><span>Margin genutzt</span><b>${usd(E.num(ms.totalMarginUsed))}</b></div><div class="kpi"><span>Abhebbar</span><b>${usd(E.num(s.withdrawable))}</b></div>${cand?`<div class="kpi"><span>Punkte</span><b>${cand.score}</b></div>`:''}</div>
     <p><a href="https://hypurrscan.io/address/${addr}" target="_blank" rel="noopener">Auf Hypurrscan öffnen</a> · <a href="https://hyperdash.com/trader/${addr}" target="_blank" rel="noopener">Auf Hyperdash öffnen</a></p>
     ${per.length?'<h2>Ergebnis</h2><table><tr><th class="l">Zeitraum</th><th>PnL</th><th>Umsatz</th></tr>'+per.map(p=>`<tr><td>${nm[p[0]]||esc(p[0])}</td><td class="${cls(p[1])}">${sUsd(p[1])}</td><td>${usd(p[2])}</td></tr>`).join('')+'</table>':''}
-    <h2 style="margin-top:12px">Offene Positionen</h2><div class="scroll"><table><tr><th class="l">Markt</th><th class="l">Seite</th><th>Wert</th><th>Einstieg</th><th>uPnL</th><th>Rendite</th><th>Hebel</th><th>Liquidation</th><th>Funding bisher</th></tr>${ps.map(p=>`<tr><td>${esc(p.coin)}</td><td class="l ${p.side==='L'?'pos':'neg'}">${p.side==='L'?'Long':'Short'}</td><td>${usd(p.val)}</td><td>${fp(p.entry)}</td><td class="${cls(p.upnl)}">${sUsd(p.upnl)}</td><td class="${cls(p.roe)}">${pc(p.roe,0)}</td><td>${nf(p.lev,0)}×</td><td>${p.liq?fp(p.liq):'–'}</td><td>${sUsd(-p.fund)}</td></tr>`).join('')||'<tr><td>Keine.</td></tr>'}</table></div>
+    <h2 style="margin-top:12px">Offene Positionen</h2><div class="scroll"><table><tr><th class="l">Markt</th><th class="l">Seite</th><th>Wert</th><th>Einstieg</th><th>uPnL</th><th>Rendite</th><th>Hebel</th><th>Liquidation</th><th>Funding bisher</th></tr>${ps.map(p=>`<tr><td>${esc(lab(p.coin))}</td><td class="l ${p.side==='L'?'pos':'neg'}">${p.side==='L'?'Long':'Short'}</td><td>${usd(p.val)}</td><td>${fp(p.entry)}</td><td class="${cls(p.upnl)}">${sUsd(p.upnl)}</td><td class="${cls(p.roe)}">${pc(p.roe,0)}</td><td>${nf(p.lev,0)}×</td><td>${p.liq?fp(p.liq):'–'}</td><td>${sUsd(-p.fund)}</td></tr>`).join('')||'<tr><td>Keine.</td></tr>'}</table></div>
     <h2 style="margin-top:12px">Offene Orders (inkl. Stop und Ziel)</h2><div class="scroll"><table><tr><th class="l">Markt</th><th class="l">Art</th><th class="l">Seite</th><th>Preis</th><th>Auslöser</th><th>Menge</th></tr>${(oo||[]).slice(0,50).map(o=>`<tr><td>${esc(o.coin)}</td><td class="l">${esc(o.orderType||'')}${o.reduceOnly?' (reduziert)':''}</td><td class="l ${o.side==='B'?'pos':'neg'}">${o.side==='B'?'Kauf':'Verkauf'}</td><td>${fp(E.num(o.limitPx))}</td><td>${o.isTrigger?fp(E.num(o.triggerPx)):'–'}</td><td>${esc(o.sz)}</td></tr>`).join('')||'<tr><td>Keine.</td></tr>'}</table></div>
     <h2 style="margin-top:12px">Trades der letzten 7 Tage</h2><div class="scroll"><table><tr><th class="l">Zeit</th><th class="l">Markt</th><th class="l">Aktion</th><th>Preis</th><th>Wert</th><th>Real. PnL</th></tr>${(fi||[]).sort((a,b)=>b.time-a.time).slice(0,60).map(z=>{const pnl=E.num(z.closedPnl);return`<tr><td>${new Date(z.time).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td class="l">${esc(z.coin)}</td><td class="l">${esc(z.dir)}</td><td>${fp(E.num(z.px))}</td><td>${usd(E.num(z.px)*E.num(z.sz))}</td><td class="${cls(pnl)}">${pnl?sUsd(pnl):''}</td></tr>`}).join('')||'<tr><td>Keine.</td></tr>'}</table></div>`;
   }catch(e){$('wa-out').innerHTML='<span class="err">Fehler: '+esc(e.message)+'</span>'}
@@ -358,13 +381,13 @@ function renderAll(){renderAna();renderSW();renderMkt();renderFlow()}
 let busy=false;
 async function refresh(full){
   if(busy)return;busy=true;$('reload').disabled=true;
-  try{st('Lade Märkte …');await loadMarkets();if(full||!S.cands.length)await loadCands(false);
+  try{st('Lade Märkte …');await loadMarkets();loadCot().then(()=>{if($('p-ana').classList.contains('on'))renderAna()});if(full||!S.cands.length)await loadCands(false);
     st('Lade Positionen …');await loadWallets();st('Lade Kurs, Orderbuch und Funding …');await loadCoin();renderAll();
     const c=LS.get('sm_cands',null);st('Stand '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' · '+S.wallets.length+' Wallets · '+S.pos.length+' Positionen'+(c&&c.total?' · aus '+nf(c.total,0)+' Konten der Rangliste':'')+(S.lbErr?' · '+S.lbErr:''));
   }catch(e){st('Fehler: '+e.message+'. Läuft die Seite im normalen Browser (nicht im Claude-Artefakt)?',true)}
   busy=false;$('reload').disabled=false;
 }
-async function changeCoin(c){S.coin=c;LS.set('sm_coin',c);$('coin').value=c;st('Lade '+c+' …');await loadCoin().catch(()=>{});renderAll();st('Markt '+c+' geladen.');show('ana');window.scrollTo(0,0)}
+async function changeCoin(c){S.coin=c;LS.set('sm_coin',c);$('coin').value=c;st('Lade '+lab(c)+' …');await loadCoin().catch(()=>{});renderAll();st(lab(c)+' geladen.');show('ana');window.scrollTo(0,0)}
 
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.p)});
 $('coin').addEventListener('change',e=>changeCoin(e.target.value));
@@ -372,7 +395,7 @@ $('ivl').addEventListener('change',async()=>{await loadCoin().catch(()=>{});rend
 $('reload').addEventListener('click',()=>refresh(false));
 $('fl-go').addEventListener('click',()=>loadFlow().catch(e=>st('Fehler: '+e.message,true)));
 $('fl-all').addEventListener('change',renderFlow);
-$('mk-q').addEventListener('input',renderMkt);$('mk-s').addEventListener('change',renderMkt);
+
 $('wa-go').addEventListener('click',()=>checkWallet($('wa').value));
 document.body.addEventListener('click',e=>{const r=e.target.closest('tr.click');if(!r)return;if(r.dataset.c)changeCoin(r.dataset.c);else if(r.dataset.w)checkWallet(r.dataset.w)});
 let timer=null;$('auto').addEventListener('change',e=>{clearInterval(timer);if(e.target.checked)timer=setInterval(()=>refresh(false),120e3)});
@@ -381,7 +404,7 @@ $('s-save').addEventListener('click',()=>{LS.set('sm_cfg',{n:+$('s-n').value,min
 $('s-clear').addEventListener('click',async()=>{await loadCands(true);refresh(false)});
 const lc=LS.get('sm_cands',null);$('s-info').textContent=lc?'Rangliste zuletzt geholt: '+new Date(lc.t).toLocaleString('de-DE')+', '+lc.list.length+' Kandidaten.':'';
 const ro=new ResizeObserver(()=>{if(S.mkts.length&&$('p-ana').classList.contains('on')){const m=S.mkts.find(x=>x.coin===S.coin);const ps=S.pos.filter(p=>p.coin===S.coin);if(m){drawChart(E.agg(ps),E.liqClusters(ps,m.mark),m.mark);drawFund()}}});ro.observe($('chart'));
-show(LS.get('sm_tab','ana'));refresh(true);
+show(['ana','sw','flow','wal','set'].includes(LS.get('sm_tab','ana'))?LS.get('sm_tab','ana'):'ana');refresh(true);
 }
 </script>
 </body>
